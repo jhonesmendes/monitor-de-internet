@@ -1,0 +1,7 @@
+# Arquivos .bat precisam de CRLF para o cmd.exe do Windows
+*.bat text eol=crlf
+# Scripts de Linux e o programa usam LF
+*.sh  text eol=lf
+*.py  text eol=lf
+*.txt text eol=crlf
+*.md  text eol=lf

@@ -1,0 +1,159 @@
+MONITOR DE LINK DE INTERNET (o "dedo-duro" da operadora)
+========================================================
+
+O que faz
+---------
+- A cada 30 s testa VÁRIOS destinos ao mesmo tempo (Cloudflare, Google, Quad9,
+  OpenDNS, AdGuard, editáveis no painel), com 5 conexões em cada um, e mede
+  perda de pacotes, latência e jitter.
+- Testa também o roteador (ping) e a resolução de DNS. Assim separa:
+    • Queda do link / falha de rota / falha de DNS / perda / latência / jitter
+      → causa provável: OPERADORA (o roteador respondia normalmente);
+    • Problema na rede local (Wi-Fi, cabo, roteador) → não conta contra a operadora.
+- Um destino isolado sem resposta é ignorado (pode ser problema dele); se a
+  maioria não responde, é falha de rota ou queda.
+- Pega oscilações intermitentes: abre ocorrência quando 3 de 5 ciclos falham
+  e só encerra após 4 ciclos bons seguidos (sem enxurrada de avisos).
+- Avisa por e-mail, Telegram e/ou ntfy. O aviso gerado durante a queda fica numa
+  fila e é enviado assim que a internet volta (com o horário real da queda).
+- Teste de velocidade em paralelo (Ookla se instalado, senão Cloudflare),
+  comparado com a velocidade contratada. Avisa se ficar abaixo do mínimo.
+- Registra quando o PC estava desligado/suspenso ("sem medições"), para não
+  confundir falta de dados com link funcionando.
+- Painel com gráfico (1h a 30 dias), destinos em tempo real e alerta de
+  "MONITOR PARADO" se o programa deixar de medir.
+- Relatório mensal pronto para imprimir/salvar em PDF e exportação CSV
+  (ocorrências, medições, velocidade) para anexar ao protocolo de reclamação.
+
+Como iniciar no Windows
+-----------------------
+1. Instale Python 3.10 ou mais recente, marcando "Add Python to PATH".
+2. Dê duplo clique em "Iniciar Monitor.bat". Ele instala a dependência opcional
+   (keyring, para guardar senhas no Gerenciador de Credenciais do Windows),
+   registra o monitor para iniciar sozinho com o Windows, em segundo plano,
+   cria o ícone "Monitor de Internet" na Área de Trabalho e no menu Iniciar
+   (abre o painel) e abre o painel em http://127.0.0.1:8765.
+   Esqueceu o endereço? Use o ícone da Área de Trabalho.
+   Depois de atualizar o programa, rode o .bat de novo para reiniciá-lo.
+3. Em "Configurações e avisos", preencha o nome do provedor e a velocidade
+   contratada, configure pelo menos um canal de aviso e clique em
+   "Enviar aviso de teste".
+4. Para parar: "Parar Monitor.bat". Se apagar o ícone da Área de Trabalho sem
+   querer, rode "Iniciar Monitor.bat" de novo para recriá-lo.
+
+Como iniciar no Linux
+---------------------
+1. Precisa de Python 3.10 ou mais recente (já vem no Ubuntu).
+2. No terminal, dentro desta pasta: ./instalar-linux.sh
+   Ele registra o serviço "monitor-link" (systemd do usuário), que inicia
+   sozinho quando o computador liga, mesmo sem login, e reinicia se cair.
+   Cria o atalho "Monitor de Internet" no menu e na Área de Trabalho e abre
+   o painel em http://127.0.0.1:8765.
+   Depois de atualizar o programa, rode ./instalar-linux.sh de novo.
+3. Parar: ./parar-monitor.sh   |   Zerar histórico: ./limpar-dados.sh
+   Desativar de vez: systemctl --user disable --now monitor-link
+4. Acesso remoto: instale o cloudflared (pacote .deb em
+   github.com/cloudflare/cloudflared/releases) ou coloque o binário
+   "cloudflared" nesta pasta. Ookla: coloque o binário "speedtest" nesta pasta.
+5. Dados em ~/.monitor_link/. Sem o keyring, a senha SMTP e o token do
+   Telegram ficam no config.json.
+
+Começar o monitoramento do zero
+-------------------------------
+"Limpar Dados.bat" zera o histórico (medições, ocorrências, testes de
+velocidade, histórico UniFi, avisos pendentes e o log) e reinicia o monitor.
+- As CONFIGURAÇÕES são mantidas (provedor, destinos, avisos, UniFi, acesso
+  remoto e senhas): não é preciso configurar de novo.
+- Nada é apagado de vez: os dados antigos vão para
+  %USERPROFILE%\.monitor_link\backup\<data_hora>\. Apague essa pasta quando
+  quiser liberar espaço.
+- Ideal antes de começar um período de acompanhamento (ex.: início do mês que
+  será usado na reclamação), para o relatório conter só dados da máquina que
+  fica sempre ligada.
+
+Canais de aviso
+---------------
+E-mail: informe servidor, usuário, senha e remetente. Porta 465 → marque
+"SSL direto"; porta 587 → deixe desmarcado (STARTTLS). Gmail: smtp.gmail.com,
+porta 587, com senha de app.
+
+Telegram: fale com @BotFather, crie um bot (/newbot) e copie o token. Mande
+qualquer mensagem para o seu bot e abra
+https://api.telegram.org/bot<TOKEN>/getUpdates para ver o "chat":{"id": ...}.
+
+ntfy (mais simples): instale o app ntfy no celular, assine um tópico com nome
+difícil de adivinhar e cole no painel a URL, ex.: https://ntfy.sh/link-casa-x7k2p9
+
+Equipamentos UniFi (APs, switches, gateway)
+-------------------------------------------
+O monitor consulta o controlador UniFi e avisa quando um equipamento fica
+Desconectado, Isolado (perdeu o uplink de cabo/PoE ou mesh), Sem resposta
+(heartbeat perdido), com erro de comunicação/adoção, ou travado mais de 20 min
+atualizando/provisionando. Avisa também quando volta, com a duração, e se o
+próprio controlador ficar inacessível. Tudo entra no relatório como problema
+da REDE LOCAL (não conta contra a operadora).
+
+Configurar em Configurações → UniFi:
+- Endereço: UniFi OS (UDM, UDR, UCG, Cloud Key) → https://IP-do-console
+  (ex.: https://192.168.1.1). Controlador instalado em PC/servidor →
+  https://IP:8443.
+- Acesso, escolha um:
+  • API key (UniFi Network 9 ou mais recente): Configurações → Control Plane →
+    Integrações → criar API key; ou
+  • usuário e senha de uma conta LOCAL só de visualização, sem verificação em
+    duas etapas (contas da nuvem Ubiquiti com 2FA não funcionam).
+- Deixe "Verificar certificado HTTPS" desmarcado (controladores locais usam
+  certificado próprio). Clique em "Testar conexão UniFi".
+
+Acesso remoto (abrir o painel de qualquer lugar)
+------------------------------------------------
+1. Ao rodar "Iniciar Monitor.bat", responda S para instalar o cloudflared
+   (programa gratuito da Cloudflare, instalado pelo winget).
+2. No painel: Configurações → Acesso remoto → marque "Ligar acesso remoto",
+   defina uma senha (mínimo 8 caracteres) e salve.
+3. Em alguns segundos aparece um endereço https://xxxx.trycloudflare.com,
+   que também é enviado pelos seus canais de aviso (e-mail/Telegram/ntfy).
+   Abra no celular e entre com a senha.
+
+Como funciona:
+- Grátis e sem conta. O endereço muda sempre que o computador ou o monitor
+  reinicia; o novo endereço chega automaticamente pelos avisos.
+- Pelo acesso remoto o painel é SOMENTE LEITURA por padrão (dá para ver tudo,
+  abrir o relatório e rodar speed test, mas não alterar configurações).
+- No próprio computador continua sem senha.
+- Durante uma queda o painel remoto também fica fora do ar (ele depende da
+  mesma internet). Por isso os avisos ficam numa fila e chegam quando o link
+  volta, e o histórico mostra tudo o que aconteceu.
+
+Endereço fixo (opcional): use o modo "Endereço próprio" com o Tailscale
+(gratuito para uso pessoal): instale o Tailscale no PC e no celular, rode
+"tailscale serve --bg 8765" no PC e cadastre no painel o endereço que ele
+mostrar (ex.: meu-pc.tail1234.ts.net). Funciona também com ngrok ou com um
+túnel nomeado da Cloudflare.
+
+Teste de velocidade
+-------------------
+Por padrão usa a Cloudflare (sem instalar nada). Para usar o Speedtest da Ookla,
+baixe o "Speedtest CLI" em speedtest.net/apps/cli e coloque o speedtest.exe nesta
+pasta. Cada teste consome dados (centenas de MB em links rápidos); ajuste o
+intervalo no painel. Durante o teste, a latência medida é desconsiderada.
+
+Relatório para reclamação
+-------------------------
+No painel, escolha o mês e clique em "Abrir relatório" → "Imprimir / salvar em
+PDF". O relatório traz disponibilidade, tempo fora do ar, lista de quedas com
+duração, velocidade média × plano, períodos sem monitoramento e a metodologia.
+Os percentuais de referência de velocidade (40% instantâneo / 80% na média) são
+configuráveis: confira a regulamentação vigente da Anatel antes de citá-los.
+
+Dados e segurança
+-----------------
+Tudo fica em %USERPROFILE%\.monitor_link\ (config.json, monitor.db, monitor.log).
+O painel só aceita conexões do próprio computador e recusa comandos vindos de
+outros sites. Com o keyring instalado, senha SMTP e token do Telegram ficam no
+Gerenciador de Credenciais do Windows, não no config.json.
+
+O computador precisa permanecer ligado para registrar eventos. Medições não
+substituem a ferramenta oficial da operadora; servidores e carga da rede
+influenciam os resultados. Redundância real exige um segundo link de outra
+operadora e um roteador com failover.

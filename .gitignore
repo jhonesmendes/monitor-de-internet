@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Dados do monitor (ficam em ~/.monitor_link, mas por garantia)
+.monitor_link/
+config.json
+*.db
+*.db-wal
+*.db-shm
+*.log
+*.log.*
+*.tmp
+*.pid
+backup/
+
+# Executáveis baixados pelo usuário (não versionar binários de terceiros)
+cloudflared
+cloudflared.exe
+speedtest
+speedtest.exe
+*.ico
+
+# Sistema
+.DS_Store
+Thumbs.db
+desktop.ini
